@@ -6,6 +6,7 @@ use Contributte\Console\Extra\Command\Latte\LatteWarmupCommand;
 use Contributte\Tester\Environment;
 use Contributte\Tester\Toolkit;
 use Latte\Engine;
+use Nette\Application\UI\Control;
 use Nette\Bridges\ApplicationLatte\LatteFactory;
 use Nette\Bridges\ApplicationLatte\TemplateFactory;
 use Symfony\Component\Console\Application;
@@ -18,7 +19,7 @@ Toolkit::test(function (): void {
 	$templateFactory = new TemplateFactory(
 		new class implements LatteFactory {
 
-			public function create(): Engine
+			public function create(?Control $control = null): Engine
 			{
 				$latte = new Engine();
 				$latte->setTempDirectory(Environment::getTestDir());
