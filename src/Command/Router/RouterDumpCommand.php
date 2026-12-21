@@ -3,6 +3,7 @@
 namespace Contributte\Console\Extra\Command\Router;
 
 use Contributte\Console\Extra\Exception\LogicalException;
+use Contributte\Console\Extra\Utils\Utils;
 use Nette\Application\Routers\Route;
 use Nette\Application\Routers\RouteList;
 use Nette\Routing\Router;
@@ -103,31 +104,31 @@ final class RouterDumpCommand extends Command
 	}
 
 	/**
-	 * @param string[] $defaults
+	 * @param array<string, mixed> $defaults
 	 */
 	protected function analyseDefaults(array $defaults): string
 	{
 		$primary = [];
 
 		if (isset($defaults['presenter'])) {
-			$primary[] = $defaults['presenter'];
+			$primary[] = Utils::stringify($defaults['presenter']);
 			unset($defaults['presenter']);
 		}
 
 		if (isset($defaults['action'])) {
-			$primary[] = $defaults['action'];
+			$primary[] = Utils::stringify($defaults['action']);
 			unset($defaults['action']);
 		}
 
 		if (isset($defaults['id'])) {
-			$primary[] = $defaults['id'];
+			$primary[] = Utils::stringify($defaults['id']);
 			unset($defaults['id']);
 		}
 
 		$secondary = [];
 
 		foreach ($defaults as $key => $value) {
-			$secondary[] = sprintf('%s=>%s', $key, $value);
+			$secondary[] = sprintf('%s=>%s', $key, $value === null ? '' : Utils::stringify($value));
 		}
 
 		if ($secondary !== []) {
