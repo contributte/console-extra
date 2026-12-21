@@ -18,3 +18,34 @@ Toolkit::test(function (): void {
 	Files::purge(Environment::getTestDir());
 	Assert::equal(['.', '..'], scandir(Environment::getTestDir()));
 });
+
+Toolkit::test(function (): void {
+	$dir = Environment::getTestDir() . '/purge';
+	$outside = Environment::getTestDir() . '/outside';
+	@mkdir($dir . '/sub', 0777, true);
+	@mkdir($outside . '/dir', 0777, true);
+	file_put_contents($outside . '/file.txt', 'file');
+	file_put_contents($outside . '/dir/nested.txt', 'nested');
+	symlink($outside . '/file.txt', $dir . '/sub/file-link');
+	symlink($outside . '/dir', $dir . '/dir-link');
+
+	Files::purge($dir);
+
+	// Links are removed, their targets are kept
+	Assert::equal(['.', '..'], scandir($dir));
+	Assert::same('file', file_get_contents($outside . '/file.txt'));
+	Assert::same('nested', file_get_contents($outside . '/dir/nested.txt'));
+});
+
+Toolkit::test(function (): void {
+	$dir = Environment::getTestDir() . '/purge-ignored';
+	@mkdir($dir, 0777, true);
+	file_put_contents($dir . '/target.txt', 'target');
+	file_put_contents($dir . '/kept.txt', 'kept');
+	symlink($dir . '/target.txt', $dir . '/ignored-link');
+
+	Files::purge($dir, [$dir . '/kept.txt', $dir . '/ignored-link']);
+
+	// Ignored files and links are kept
+	Assert::equal(['.', '..', 'ignored-link', 'kept.txt'], scandir($dir));
+});
