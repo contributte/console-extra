@@ -6,7 +6,7 @@ use Contributte\Console\Extra\Exception\LogicalException;
 use Contributte\Console\Extra\Exception\RuntimeException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
-use SplFileObject;
+use SplFileInfo;
 
 class Files
 {
@@ -32,18 +32,39 @@ class Files
 			RecursiveIteratorIterator::CHILD_FIRST
 		);
 
-		$ignored = array_map(fn (string $path) => realpath($path), $ignored);
+		$ignored = array_map(fn (string $path): string => str_replace('\\', '/', self::getPath($path)), $ignored);
 
-		/** @var SplFileObject $entry */
+		/** @var SplFileInfo $entry */
 		foreach ($iterator as $entry) {
-			if (!in_array(str_replace('\\', '/', (string) $entry->getRealPath()), $ignored, true)) {
-				if ($entry->isDir()) {
-					rmdir((string) $entry->getRealPath());
-				} else {
-					unlink((string) $entry->getRealPath());
+			$path = self::getPath($entry->getPathname());
+
+			if (in_array(str_replace('\\', '/', $path), $ignored, true)) {
+				continue;
+			}
+
+			// Symbolic links are removed themselves, their targets are kept
+			if ($entry->isLink() && is_dir($path)) {
+				if (!@unlink($path)) { // @ - symbolic link to directory is removed by rmdir() on Windows
+					rmdir($path);
 				}
+			} elseif ($entry->isDir() && !$entry->isLink()) {
+				rmdir($path);
+			} else {
+				unlink($path);
 			}
 		}
+	}
+
+	/**
+	 * Returns real path, symbolic link itself is kept (only its directory is resolved)
+	 */
+	private static function getPath(string $path): string
+	{
+		if (is_link($path)) {
+			return realpath(dirname($path)) . DIRECTORY_SEPARATOR . basename($path);
+		}
+
+		return (string) realpath($path);
 	}
 
 }
