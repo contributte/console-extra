@@ -99,3 +99,53 @@ Toolkit::test(function (): void {
 
 	Assert::false(file_exists($binPath . '/mysqldump.args'));
 });
+
+// Arguments are passed to binary as they are
+Toolkit::test(function (): void {
+	$arguments = [
+		'host' => 'ho st',
+		'port' => '33 06',
+		'username' => 'us er',
+		'password' => 'pa\'ss $HOME `id` "&;\\ *|<>',
+		'database' => 'data base',
+	];
+	$binPath = DatabaseBinaries::create('mysqldump');
+	DatabaseBinaries::create('pg_dump');
+	$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+
+	Assert::same(0, $commandTester->execute(['platform' => 'mysql', '--no-gzip' => true, '--bin-path' => $binPath] + $arguments));
+	Assert::same(
+		['--user', 'us er', '--password=' . $arguments['password'], '--host', 'ho st', '--port', '33 06', '--opt', 'data base'],
+		DatabaseBinaries::getArguments('mysqldump')
+	);
+
+	Assert::same(0, $commandTester->execute(['platform' => 'postgresql', '--no-gzip' => true, '--bin-path' => $binPath] + $arguments));
+	Assert::same(
+		['--dbname=postgresql://us er:' . $arguments['password'] . '@ho st:33 06/data base', '--blobs', '--no-owner'],
+		DatabaseBinaries::getArguments('pg_dump')
+	);
+
+	// Default port
+	$commandTester->execute(['platform' => 'mysql', 'port' => '', '--no-gzip' => true, '--bin-path' => $binPath] + ARGUMENTS);
+	Assert::same(
+		['--user', 'user', '--password=password', '--host', '127.0.0.1', '--opt', 'database'],
+		DatabaseBinaries::getArguments('mysqldump')
+	);
+
+	$commandTester->execute(['platform' => 'postgresql', 'port' => '', '--no-gzip' => true, '--bin-path' => $binPath] + ARGUMENTS);
+	Assert::same(
+		['--dbname=postgresql://user:password@127.0.0.1/database', '--blobs', '--no-owner'],
+		DatabaseBinaries::getArguments('pg_dump')
+	);
+});
+
+// Special characters in path to binary and to backup
+Toolkit::test(function (): void {
+	$dir = Environment::getTestDir() . '/it\'s $HOME & "me"';
+	mkdir($dir);
+	rename(DatabaseBinaries::create('mysqldump', 'dump'), $dir . '/bin');
+	$commandTester = new CommandTester(new BackupCommand($dir));
+
+	Assert::same(0, $commandTester->execute(ARGUMENTS + ['filename' => 'my `id` dump.sql', '--no-gzip' => true, '--bin-path' => $dir . '/bin']));
+	Assert::same('dump', file_get_contents($dir . '/my `id` dump.sql'));
+});

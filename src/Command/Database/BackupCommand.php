@@ -111,24 +111,22 @@ class BackupCommand extends Command
 		$host = $input->getArgument('host');
 
 		if ($platform === Database::PLATFORM_MYSQL) {
-			$port = $port !== '' ? '--port ' . $port : '';
-			$command = $binPath . sprintf(
-				'mysqldump --user %s --password=\'%s\' --host %s %s --opt %s',
-				$username,
-				$password,
-				$host,
+			$port = $port !== '' ? '--port ' . escapeshellarg($port) : '';
+			$command = sprintf(
+				'%s --user %s --password=%s --host %s %s --opt %s',
+				escapeshellarg($binPath . 'mysqldump'),
+				escapeshellarg($username),
+				escapeshellarg($password),
+				escapeshellarg($host),
 				$port,
-				$database
+				escapeshellarg($database)
 			);
 		} elseif ($platform === Database::PLATFORM_POSTGRES) {
 			$port = $port !== '' ? ':' . $port : '';
-			$command = $binPath . sprintf(
-				'pg_dump --dbname=postgresql://%s:%s@%s%s/%s --blobs --no-owner',
-				$username,
-				$password,
-				$host,
-				$port,
-				$database
+			$command = sprintf(
+				'%s --dbname=%s --blobs --no-owner',
+				escapeshellarg($binPath . 'pg_dump'),
+				escapeshellarg(sprintf('postgresql://%s:%s@%s%s/%s', $username, $password, $host, $port, $database))
 			);
 		} else {
 			$output->writeln('<error>Error: unknown database connection type</error>');

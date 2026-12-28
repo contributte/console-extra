@@ -55,3 +55,28 @@ Toolkit::test(function (): void {
 	Assert::same(1, $exitCode);
 	Assert::contains('Error: gzip binary not found, use "--no-gzip" option', $commandTester->getDisplay());
 });
+
+// Arguments are passed to binary as they are
+Toolkit::test(function (): void {
+	$arguments = [
+		'host' => 'ho st',
+		'port' => '33 06',
+		'username' => 'us er',
+		'password' => 'pa\'ss $HOME `id` "&;\\ *|<>',
+		'database' => 'data base',
+	];
+	$binPath = DatabaseBinaries::create('mysqldump', 'dump');
+	DatabaseBinaries::create('pg_dump', 'dump');
+	$dir = Environment::getTestDir() . '/it\'s $HOME';
+	mkdir($dir);
+
+	foreach (['mysql', 'postgresql'] as $platform) {
+		$commandTester = new CommandTester(new BackupCommand($dir));
+
+		Assert::same(0, $commandTester->execute(['platform' => $platform, 'filename' => $platform . ' "dump".gz', '--bin-path' => $binPath] + $arguments));
+		Assert::same('dump', gzdecode((string) file_get_contents($dir . '/' . $platform . ' "dump".gz')));
+	}
+
+	Assert::contains('--password=' . $arguments['password'], DatabaseBinaries::getArguments('mysqldump'));
+	Assert::contains('--dbname=postgresql://us er:' . $arguments['password'] . '@ho st:33 06/data base', DatabaseBinaries::getArguments('pg_dump'));
+});

@@ -63,3 +63,40 @@ Toolkit::test(function (): void {
 		Assert::contains($message, $commandTester->getDisplay());
 	}
 });
+
+// Arguments are passed to binary as they are
+Toolkit::test(function (): void {
+	$arguments = [
+		'host' => 'ho st',
+		'port' => '33 06',
+		'username' => 'us er',
+		'password' => 'pa\'ss $HOME `id` "&;\\ *|<>',
+		'database' => 'data base',
+	];
+	$binPath = DatabaseBinaries::create('mysql');
+	DatabaseBinaries::create('psql');
+	$filename = Environment::getTestDir() . '/it\'s $HOME "dump".sql';
+	file_put_contents($filename, 'dump');
+	$commandTester = new CommandTester(new LoadCommand());
+
+	Assert::same(0, $commandTester->execute(['platform' => 'mysql', 'filename' => $filename, '--bin-path' => $binPath] + $arguments));
+	Assert::same('dump', DatabaseBinaries::getInput('mysql'));
+	Assert::same(
+		['--user', 'us er', '--password=' . $arguments['password'], '--host', 'ho st', '--port', '33 06', 'data base'],
+		DatabaseBinaries::getArguments('mysql')
+	);
+
+	Assert::same(0, $commandTester->execute(['platform' => 'postgresql', 'filename' => $filename, '--bin-path' => $binPath] + $arguments));
+	Assert::same('dump', DatabaseBinaries::getInput('psql'));
+	Assert::same(
+		['--dbname=postgresql://us er:' . $arguments['password'] . '@ho st:33 06/data base'],
+		DatabaseBinaries::getArguments('psql')
+	);
+
+	// Default port
+	$commandTester->execute(['platform' => 'mysql', 'port' => '', 'filename' => $filename, '--bin-path' => $binPath] + ARGUMENTS);
+	Assert::same(['--user', 'user', '--password=password', '--host', '127.0.0.1', 'database'], DatabaseBinaries::getArguments('mysql'));
+
+	$commandTester->execute(['platform' => 'postgresql', 'port' => '', 'filename' => $filename, '--bin-path' => $binPath] + ARGUMENTS);
+	Assert::same(['--dbname=postgresql://user:password@127.0.0.1/database'], DatabaseBinaries::getArguments('psql'));
+});

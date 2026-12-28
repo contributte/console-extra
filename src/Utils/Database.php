@@ -13,7 +13,18 @@ class Database
 	 */
 	public static function normalizeBinPath(?string $binPath, array $libs): string
 	{
-		return $binPath !== null ? rtrim(str_replace($libs, '', $binPath), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR : '';
+		if ($binPath === null) {
+			return '';
+		}
+
+		// Path is escaped in commands, so home directory cannot be expanded by shell
+		$home = getenv('HOME');
+
+		if ($home !== false && ($binPath === '~' || str_starts_with($binPath, '~/'))) {
+			$binPath = $home . substr($binPath, 1);
+		}
+
+		return rtrim(str_replace($libs, '', $binPath), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 	}
 
 	public static function isSql(string $fileName): bool
