@@ -41,7 +41,7 @@ class CachingClearCommand extends Command
 		if ($input->getOption('all') === null) {
 			$this->storage->clean([Cache::All => true]);
 			$style->success('Clearing whole storage done.');
-		} elseif ($input->getOption('tag') !== null) {
+		} elseif ($input->getOption('tag') !== []) {
 			$this->storage->clean([Cache::Tags => $input->getOption('tag')]);
 			$style->listing((array) $input->getOption('tag'));
 			$style->success('Clearing by tags done.');
