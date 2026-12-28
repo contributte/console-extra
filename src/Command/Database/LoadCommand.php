@@ -63,8 +63,8 @@ class LoadCommand extends Command
 		$filename = escapeshellarg($filename);
 
 		// Normalize binPath
-		$binPath = Utils::stringify($input->getOption('bin-path'));
-		$binPath = Database::normalizeBinPath($binPath, ['mysql', 'psql']);
+		$binPath = $input->getOption('bin-path');
+		$binPath = Database::normalizeBinPath($binPath !== null ? Utils::stringify($binPath) : null, ['mysql', 'psql']);
 
 		// Create command
 		/** @var string $platform */

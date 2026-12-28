@@ -95,8 +95,8 @@ class BackupCommand extends Command
 		$backupDestination = escapeshellarg($path . DIRECTORY_SEPARATOR . $filename);
 
 		// Normalize bin-path
-		$binPath = Utils::stringify($input->getOption('bin-path'));
-		$binPath = Database::normalizeBinPath($binPath, ['mysqldump', 'pg_dump']);
+		$binPath = $input->getOption('bin-path');
+		$binPath = Database::normalizeBinPath($binPath !== null ? Utils::stringify($binPath) : null, ['mysqldump', 'pg_dump']);
 
 		// Create command
 		/** @var string $platform */
