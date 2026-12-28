@@ -42,3 +42,60 @@ Toolkit::test(function (): void {
 		Assert::same('dump', file_get_contents(Environment::getTestDir() . '/' . $key . '.sql'));
 	}
 });
+
+// Created backup is reported
+Toolkit::test(function (): void {
+	$binPath = DatabaseBinaries::create('mysqldump', str_repeat('dump', 20));
+	$dir = Environment::getTestDir() . '/backups';
+	mkdir($dir);
+	$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+
+	Assert::same(0, $commandTester->execute(ARGUMENTS + ['filename' => 'plain.sql', '--no-gzip' => true, '--bin-path' => $binPath]));
+	Assert::contains(sprintf('Backup created, see "%s/plain.sql" for result', Environment::getTestDir()), $commandTester->getDisplay());
+	Assert::notContains('backup is empty', $commandTester->getDisplay());
+
+	// Path given by argument
+	Assert::same(0, $commandTester->execute(ARGUMENTS + ['path' => $dir . '/', 'filename' => 'plain.sql', '--no-gzip' => true, '--bin-path' => $binPath]));
+	Assert::contains(sprintf('Backup created, see "%s/plain.sql" for result', $dir), $commandTester->getDisplay());
+	Assert::same(str_repeat('dump', 20), file_get_contents($dir . '/plain.sql'));
+});
+
+// Empty backup is reported
+Toolkit::test(function (): void {
+	$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+
+	Assert::same(0, $commandTester->execute(ARGUMENTS + ['filename' => 'empty.sql', '--no-gzip' => true, '--bin-path' => DatabaseBinaries::create('mysqldump')]));
+	Assert::contains('Warning: created backup is empty', $commandTester->getDisplay());
+});
+
+// Missing backup is reported
+Toolkit::test(function (): void {
+	$file = Environment::getTestDir() . '/removed.sql';
+	$binPath = DatabaseBinaries::create('mysqldump');
+	file_put_contents($binPath . '/mysqldump', sprintf("#!/bin/sh\nrm %s\n", escapeshellarg($file)));
+	$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+
+	Assert::same(1, $commandTester->execute(ARGUMENTS + ['filename' => 'removed.sql', '--no-gzip' => true, '--bin-path' => $binPath]));
+	Assert::contains('Error: backup was not created', $commandTester->getDisplay());
+	Assert::notContains('Backup created', $commandTester->getDisplay());
+});
+
+// Invalid arguments
+Toolkit::test(function (): void {
+	$binPath = DatabaseBinaries::create('mysqldump');
+	@unlink($binPath . '/mysqldump.args'); // @ - file may not exist
+	$cases = [
+		'Error: expected ".sql" filename extension' => ['filename' => 'dump.gz', '--no-gzip' => true],
+		'Error: given path "/missing/directory" was not found' => ['path' => '/missing/directory', '--no-gzip' => true],
+		'Error: unknown database connection type' => ['platform' => 'sqlite', '--no-gzip' => true],
+	];
+
+	foreach ($cases as $message => $arguments) {
+		$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+
+		Assert::same(1, $commandTester->execute($arguments + ['--bin-path' => $binPath] + ARGUMENTS));
+		Assert::contains($message, $commandTester->getDisplay());
+	}
+
+	Assert::false(file_exists($binPath . '/mysqldump.args'));
+});

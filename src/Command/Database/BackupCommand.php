@@ -92,7 +92,7 @@ class BackupCommand extends Command
 		$path = rtrim($path, DIRECTORY_SEPARATOR);
 
 		// Destination
-		$backupDestination = escapeshellarg($path . DIRECTORY_SEPARATOR . $filename);
+		$backupDestination = $path . DIRECTORY_SEPARATOR . $filename;
 
 		// Normalize bin-path
 		$binPath = $input->getOption('bin-path');
@@ -140,7 +140,7 @@ class BackupCommand extends Command
 			$command .= ' | gzip -c';
 		}
 
-		$command .= ' > ' . $backupDestination;
+		$command .= ' > ' . escapeshellarg($backupDestination);
 
 		// Execute
 		$output->writeln('<info>Backing up database "' . $database . '"...</info>');
