@@ -66,7 +66,7 @@ class BackupCommand extends Command
 		$database = $input->getArgument('database');
 
 		if ($filename === null || $filename === '') {
-			$filename = $database . '.backup.' . date('d-m-Y-h-i') . (!$gzip ? '.sql' : '.gz');
+			$filename = $database . '.backup.' . date('d-m-Y-H-i') . (!$gzip ? '.sql' : '.gz');
 		} elseif ($gzip && !Database::isGz($filename)) {
 			$output->writeln('<error>Error: expected ".gz" filename extension</error>');
 

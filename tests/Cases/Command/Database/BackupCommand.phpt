@@ -174,3 +174,21 @@ Toolkit::test(function (): void {
 		Assert::contains('Error: database dump failed', $commandTester->getDisplay());
 	}
 });
+
+// Generated filename contains time in 24-hour format
+Toolkit::test(function (): void {
+	$binPath = DatabaseBinaries::create('mysqldump', 'dump');
+	$timezone = date_default_timezone_get();
+
+	// Etc/GMT-n is UTC+n, choose timezone with afternoon
+	date_default_timezone_set(sprintf('Etc/GMT%+d', (int) gmdate('G') - 18 < -11 ? (int) gmdate('G') + 6 : (int) gmdate('G') - 18));
+	Assert::true((int) date('G') > 12);
+
+	foreach ([[], ['filename' => '']] as $arguments) {
+		$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+		Assert::same(0, $commandTester->execute(ARGUMENTS + $arguments + ['--no-gzip' => true, '--bin-path' => $binPath]));
+		Assert::match('~database\.backup\.\d{2}-\d{2}-\d{4}-(1[3-9]|2[0-3])-\d{2}\.sql~', $commandTester->getDisplay());
+	}
+
+	date_default_timezone_set($timezone);
+});
