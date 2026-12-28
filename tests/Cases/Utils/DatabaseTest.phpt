@@ -3,10 +3,37 @@
 namespace Tests\Cases\Utils;
 
 use Contributte\Console\Extra\Utils\Database;
+use Contributte\Tester\Environment;
 use Contributte\Tester\Toolkit;
 use Tester\Assert;
 
 require_once __DIR__ . '/../../bootstrap.php';
+
+Toolkit::test(function (): void {
+	$libs = ['mysql', 'psql'];
+
+	Assert::same('', Database::normalizeBinPath(null, $libs));
+	Assert::same('', Database::normalizeBinPath('mysql', $libs));
+	Assert::same('/usr/bin/', Database::normalizeBinPath('/usr/bin', $libs));
+	Assert::same('/usr/bin/', Database::normalizeBinPath('/usr/bin/', $libs));
+	Assert::same('/usr/bin/', Database::normalizeBinPath('/usr/bin/mysql', $libs));
+	Assert::same('/usr/bin/', Database::normalizeBinPath('/usr/bin/mysql/', $libs));
+	Assert::same('/', Database::normalizeBinPath('/', $libs));
+	Assert::same('/opt/mysql/bin/', Database::normalizeBinPath('/opt/mysql/bin/mysql', $libs));
+	Assert::same('/opt/mysql/bin/', Database::normalizeBinPath('/opt/mysql/bin', $libs));
+	Assert::same('/', Database::normalizeBinPath('/mysql', $libs));
+	Assert::same('./', Database::normalizeBinPath('./psql', $libs));
+	Assert::same('/opt/mysql-8/bin/', Database::normalizeBinPath('/opt/mysql-8/bin/psql', $libs));
+	Assert::same('/usr/bin/mysqldump/', Database::normalizeBinPath('/usr/bin/mysqldump', $libs));
+});
+
+// Directory named as binary
+Toolkit::test(function (): void {
+	$dir = Environment::getTestDir() . '/mysql';
+	mkdir($dir);
+
+	Assert::same($dir . '/', Database::normalizeBinPath($dir, ['mysql', 'psql']));
+});
 
 // Home directory
 Toolkit::test(function (): void {

@@ -24,7 +24,18 @@ class Database
 			$binPath = $home . substr($binPath, 1);
 		}
 
-		return rtrim(str_replace($libs, '', $binPath), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+		$binPath = rtrim($binPath, DIRECTORY_SEPARATOR);
+
+		// Path to binary is given instead of path to its directory
+		if (in_array(basename($binPath), $libs, true) && !is_dir($binPath)) {
+			$binPath = substr($binPath, 0, -strlen(basename($binPath)));
+
+			if ($binPath === '') {
+				return '';
+			}
+		}
+
+		return rtrim($binPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 	}
 
 	public static function isSql(string $fileName): bool
