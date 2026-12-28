@@ -53,6 +53,16 @@ class LoadCommand extends Command
 
 				return 1;
 			}
+
+			// Exit code 2 is only a warning, file can be unpacked
+			exec('gunzip -t ' . escapeshellarg($filename) . ' 2>&1', $testOutput, $testVal);
+
+			if (!in_array($testVal, [0, 2], true)) {
+				$output->writeln('<error>Error: file "' . $filename . '" cannot be unpacked</error>');
+				$output->writeln($testOutput, OutputInterface::OUTPUT_RAW);
+
+				return 1;
+			}
 		} else {
 			$output->writeln('<error>Error: unsupported file format, expected .sql or .gz file</error>');
 

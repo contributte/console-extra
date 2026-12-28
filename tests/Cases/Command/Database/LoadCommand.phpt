@@ -100,3 +100,21 @@ Toolkit::test(function (): void {
 	$commandTester->execute(['platform' => 'postgresql', 'port' => '', 'filename' => $filename, '--bin-path' => $binPath] + ARGUMENTS);
 	Assert::same(['--dbname=postgresql://user:password@127.0.0.1/database'], DatabaseBinaries::getArguments('psql'));
 });
+
+// File which is not packed is not checked by gunzip
+Toolkit::test(function (): void {
+	$binPath = DatabaseBinaries::create('mysql');
+	DatabaseBinaries::create('gunzip', '', 1);
+	$filename = Environment::getTestDir() . '/plain.sql';
+	file_put_contents($filename, 'dump');
+	$path = (string) getenv('PATH');
+	putenv('PATH=' . $binPath . PATH_SEPARATOR . $path);
+
+	$commandTester = new CommandTester(new LoadCommand());
+	$exitCode = $commandTester->execute(ARGUMENTS + ['filename' => $filename]);
+	putenv('PATH=' . $path);
+
+	Assert::same(0, $exitCode);
+	Assert::same('dump', DatabaseBinaries::getInput('mysql'));
+	Assert::false(file_exists($binPath . '/gunzip.args'));
+});

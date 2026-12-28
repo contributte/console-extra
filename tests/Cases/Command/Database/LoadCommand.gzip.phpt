@@ -57,3 +57,39 @@ Toolkit::test(function (): void {
 	Assert::same(1, $exitCode);
 	Assert::contains('Error: gunzip binary not found', $commandTester->getDisplay());
 });
+
+// Damaged file is not imported
+Toolkit::test(function (): void {
+	$dump = str_repeat('dump', 100);
+	$packed = (string) gzencode($dump);
+	$filename = Environment::getTestDir() . '/damaged.gz';
+	$binPath = DatabaseBinaries::create('mysql');
+	@unlink($binPath . '/mysql.input'); // @ - file may not exist
+	$cases = [
+		'truncated' => substr($packed, 0, -10),
+		'wrong checksum' => substr($packed, 0, -8) . str_repeat("\0", 8),
+		'not packed' => $dump,
+		'empty' => '',
+	];
+
+	foreach ($cases as $case => $content) {
+		file_put_contents($filename, $content);
+		$commandTester = new CommandTester(new LoadCommand());
+
+		Assert::same(1, $commandTester->execute(ARGUMENTS + ['filename' => $filename, '--bin-path' => $binPath]), $case);
+		Assert::match(sprintf('Error: file "%s" cannot be unpacked%%A%%gz%%A%%', $filename), $commandTester->getDisplay(), $case);
+		Assert::notContains('Import', $commandTester->getDisplay(), $case);
+		Assert::false(file_exists($binPath . '/mysql.input'), $case);
+	}
+});
+
+// Garbage after packed data is only a warning
+Toolkit::test(function (): void {
+	$filename = Environment::getTestDir() . '/garbage.gz';
+	file_put_contents($filename, gzencode('dump') . 'garbage');
+	$commandTester = new CommandTester(new LoadCommand());
+
+	Assert::same(0, $commandTester->execute(ARGUMENTS + ['filename' => $filename, '--bin-path' => DatabaseBinaries::create('mysql')]));
+	Assert::contains('Import finished', $commandTester->getDisplay());
+	Assert::same('dump', DatabaseBinaries::getInput('mysql'));
+});
