@@ -61,7 +61,9 @@ class CacheCleanCommand extends Command
 				throw new LogicalException(sprintf('Cannot run undefined cleaner "%s"', Utils::stringify($cleanerName)));
 			}
 
-			$this->cleaners[$cleanerName]->clean($input, $output);
+			if (!$this->cleaners[$cleanerName]->clean($input, $output)) {
+				$style->warning(sprintf('Cleaner "%s" failed.', $cleanerName));
+			}
 
 			return 0;
 		}
