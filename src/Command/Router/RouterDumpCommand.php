@@ -6,6 +6,7 @@ use Contributte\Console\Extra\Exception\LogicalException;
 use Nette\Application\Routers\Route;
 use Nette\Application\Routers\RouteList;
 use Nette\Routing\Router;
+use Nette\Routing\SimpleRouter;
 use stdClass;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -56,6 +57,8 @@ final class RouterDumpCommand extends Command
 			$routes = $this->analyseRouteList($router, $module);
 		} elseif ($router instanceof Route) {
 			$routes = [(array) $this->analyseRoute($router, $module)];
+		} elseif ($router instanceof SimpleRouter) {
+			$routes = [$this->analyseSimpleRouter($router, $module)];
 		} else {
 			throw new LogicalException(sprintf('Router "%s" is not supported', $router::class));
 		}
@@ -81,12 +84,30 @@ final class RouterDumpCommand extends Command
 					$routes,
 					[(array) $this->analyseRoute($subRouter, $module . $router->getModule())]
 				);
+			} elseif ($subRouter instanceof SimpleRouter) {
+				$routes[] = $this->analyseSimpleRouter($subRouter, $module . $router->getModule());
 			} else {
-				throw new LogicalException(sprintf('Router "%s" is not supported', $router::class));
+				throw new LogicalException(sprintf('Router "%s" is not supported', $subRouter::class));
 			}
 		}
 
 		return $routes;
+	}
+
+	/**
+	 * @return array<string, string>
+	 */
+	protected function analyseSimpleRouter(SimpleRouter $router, ?string $module = null): array
+	{
+		return [
+			'mask' => '',
+			'module' => rtrim((string) $module, ':'),
+			'defaults' => $this->analyseDefaults(array_map(
+				static fn (mixed $value): string => is_scalar($value) ? (string) $value : get_debug_type($value),
+				array_filter($router->getDefaults(), static fn (mixed $value): bool => $value !== null)
+			)),
+			'class' => $router::class,
+		];
 	}
 
 	/**
