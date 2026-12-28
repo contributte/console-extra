@@ -149,3 +149,28 @@ Toolkit::test(function (): void {
 	Assert::same(0, $commandTester->execute(ARGUMENTS + ['filename' => 'my `id` dump.sql', '--no-gzip' => true, '--bin-path' => $dir . '/bin']));
 	Assert::same('dump', file_get_contents($dir . '/my `id` dump.sql'));
 });
+
+// Failed dump is reported
+Toolkit::test(function (): void {
+	$binPath = DatabaseBinaries::create('mysqldump', str_repeat('dump', 20), 2);
+	DatabaseBinaries::create('pg_dump', str_repeat('dump', 20), 1);
+
+	foreach (['mysql', 'postgresql'] as $platform) {
+		$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+
+		Assert::same(1, $commandTester->execute(['platform' => $platform, 'filename' => 'failed.sql', '--no-gzip' => true, '--bin-path' => $binPath] + ARGUMENTS));
+		Assert::contains('Error: database dump failed', $commandTester->getDisplay());
+		Assert::notContains('Backup created', $commandTester->getDisplay());
+	}
+});
+
+// Missing binary and target which cannot be written are reported
+Toolkit::test(function (): void {
+	$binPath = DatabaseBinaries::create('mysqldump', 'dump');
+	$commandTester = new CommandTester(new BackupCommand(Environment::getTestDir()));
+
+	foreach ([['--bin-path' => '/missing'], ['filename' => 'missing/dump.sql']] as $arguments) {
+		Assert::same(1, $commandTester->execute($arguments + ['filename' => 'dump.sql', '--no-gzip' => true, '--bin-path' => $binPath] + ARGUMENTS));
+		Assert::contains('Error: database dump failed', $commandTester->getDisplay());
+	}
+});

@@ -135,14 +135,21 @@ class BackupCommand extends Command
 		}
 
 		if ($gzip) {
-			$command .= ' | gzip -c';
+			// Exit code of pipe is the one of gzip, so exit code of dump is passed via output
+			$command = sprintf('{ { %s; echo $? >&3; } | gzip -c > %s; } 3>&1', $command, escapeshellarg($backupDestination));
+		} else {
+			$command .= ' > ' . escapeshellarg($backupDestination);
 		}
-
-		$command .= ' > ' . escapeshellarg($backupDestination);
 
 		// Execute
 		$output->writeln('<info>Backing up database "' . $database . '"...</info>');
 		exec($command, $retParams, $retVal);
+
+		if ($gzip && $retVal === 0) {
+			// Exit code is missing when the shell was killed
+			$dumpStatus = end($retParams);
+			$retVal = $dumpStatus === false ? 1 : (int) $dumpStatus;
+		}
 
 		if ($retVal === 0) {
 			if (file_exists($backupDestination)) {
@@ -156,6 +163,8 @@ class BackupCommand extends Command
 			}
 
 			$output->writeln('<error>Error: backup was not created</error>');
+		} else {
+			$output->writeln('<error>Error: database dump failed</error>');
 		}
 
 		return 1;
