@@ -53,6 +53,16 @@ class LoadCommand extends Command
 
 				return 1;
 			}
+
+			// Exit code 2 is only a warning, file can be unpacked
+			exec('gunzip -t ' . escapeshellarg($filename) . ' 2>&1', $testOutput, $testVal);
+
+			if (!in_array($testVal, [0, 2], true)) {
+				$output->writeln('<error>Error: file "' . $filename . '" cannot be unpacked</error>');
+				$output->writeln($testOutput, OutputInterface::OUTPUT_RAW);
+
+				return 1;
+			}
 		} else {
 			$output->writeln('<error>Error: unsupported file format, expected .sql or .gz file</error>');
 
@@ -63,8 +73,8 @@ class LoadCommand extends Command
 		$filename = escapeshellarg($filename);
 
 		// Normalize binPath
-		$binPath = Utils::stringify($input->getOption('bin-path'));
-		$binPath = Database::normalizeBinPath($binPath, ['mysql', 'psql']);
+		$binPath = $input->getOption('bin-path');
+		$binPath = Database::normalizeBinPath($binPath !== null ? Utils::stringify($binPath) : null, ['mysql', 'psql']);
 
 		// Create command
 		/** @var string $platform */
@@ -81,24 +91,22 @@ class LoadCommand extends Command
 		$host = $input->getArgument('host');
 
 		if ($platform === Database::PLATFORM_MYSQL) {
-			$port = $port !== '' ? '--port ' . $port : '';
-			$command = $binPath . sprintf(
-				'mysql --user %s --password=\'%s\' --host %s %s %s',
-				$username,
-				$password,
-				$host,
+			$port = $port !== '' ? '--port ' . escapeshellarg($port) : '';
+			$command = sprintf(
+				'%s --user %s --password=%s --host %s %s %s',
+				escapeshellarg($binPath . 'mysql'),
+				escapeshellarg($username),
+				escapeshellarg($password),
+				escapeshellarg($host),
 				$port,
-				$database
+				escapeshellarg($database)
 			);
 		} elseif ($platform === Database::PLATFORM_POSTGRES) {
 			$port = $port !== '' ? ':' . $port : '';
-			$command = $binPath . sprintf(
-				'psql --dbname=postgresql://%s:%s@%s%s/%s',
-				$username,
-				$password,
-				$host,
-				$port,
-				$database
+			$command = sprintf(
+				'%s --dbname=%s',
+				escapeshellarg($binPath . 'psql'),
+				escapeshellarg(sprintf('postgresql://%s:%s@%s%s/%s', $username, $password, $host, $port, $database))
 			);
 		} else {
 			$output->writeln('<error>Error: unknown database connection type</error>');

@@ -65,7 +65,9 @@ class CacheGenerateCommand extends Command
 				throw new LogicalException(sprintf('Cannot run undefined generator "%s"', Utils::stringify($generatorName)));
 			}
 
-			$this->generators[$generatorName]->generate($input, $output);
+			if (!$this->generators[$generatorName]->generate($input, $output)) {
+				$style->warning(sprintf('Generator "%s" failed.', $generatorName));
+			}
 
 			return 0;
 		}

@@ -23,7 +23,7 @@ class Files
 	 */
 	public static function purge(string $dir, array $ignored = []): void
 	{
-		if (!is_dir($dir) && !mkdir($dir)) {
+		if (!is_dir($dir) && !@mkdir($dir, recursive: true) && !is_dir($dir)) { // @ - dir may already exist
 			throw new RuntimeException(sprintf('Directory "%s" was not created', $dir));
 		}
 

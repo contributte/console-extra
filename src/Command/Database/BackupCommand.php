@@ -66,7 +66,7 @@ class BackupCommand extends Command
 		$database = $input->getArgument('database');
 
 		if ($filename === null || $filename === '') {
-			$filename = $database . '.backup.' . date('d-m-Y-h-i') . (!$gzip ? '.sql' : '.gz');
+			$filename = $database . '.backup.' . date('d-m-Y-H-i') . (!$gzip ? '.sql' : '.gz');
 		} elseif ($gzip && !Database::isGz($filename)) {
 			$output->writeln('<error>Error: expected ".gz" filename extension</error>');
 
@@ -92,11 +92,11 @@ class BackupCommand extends Command
 		$path = rtrim($path, DIRECTORY_SEPARATOR);
 
 		// Destination
-		$backupDestination = escapeshellarg($path . DIRECTORY_SEPARATOR . $filename);
+		$backupDestination = $path . DIRECTORY_SEPARATOR . $filename;
 
 		// Normalize bin-path
-		$binPath = Utils::stringify($input->getOption('bin-path'));
-		$binPath = Database::normalizeBinPath($binPath, ['mysqldump', 'pg_dump']);
+		$binPath = $input->getOption('bin-path');
+		$binPath = Database::normalizeBinPath($binPath !== null ? Utils::stringify($binPath) : null, ['mysqldump', 'pg_dump']);
 
 		// Create command
 		/** @var string $platform */
@@ -111,24 +111,22 @@ class BackupCommand extends Command
 		$host = $input->getArgument('host');
 
 		if ($platform === Database::PLATFORM_MYSQL) {
-			$port = $port !== '' ? '--port ' . $port : '';
-			$command = $binPath . sprintf(
-				'mysqldump --user %s --password=\'%s\' --host %s %s --opt %s',
-				$username,
-				$password,
-				$host,
+			$port = $port !== '' ? '--port ' . escapeshellarg($port) : '';
+			$command = sprintf(
+				'%s --user %s --password=%s --host %s %s --opt %s',
+				escapeshellarg($binPath . 'mysqldump'),
+				escapeshellarg($username),
+				escapeshellarg($password),
+				escapeshellarg($host),
 				$port,
-				$database
+				escapeshellarg($database)
 			);
 		} elseif ($platform === Database::PLATFORM_POSTGRES) {
 			$port = $port !== '' ? ':' . $port : '';
-			$command = $binPath . sprintf(
-				'pg_dump --dbname=postgresql://%s:%s@%s%s/%s --blobs --no-owner',
-				$username,
-				$password,
-				$host,
-				$port,
-				$database
+			$command = sprintf(
+				'%s --dbname=%s --blobs --no-owner',
+				escapeshellarg($binPath . 'pg_dump'),
+				escapeshellarg(sprintf('postgresql://%s:%s@%s%s/%s', $username, $password, $host, $port, $database))
 			);
 		} else {
 			$output->writeln('<error>Error: unknown database connection type</error>');
@@ -137,14 +135,21 @@ class BackupCommand extends Command
 		}
 
 		if ($gzip) {
-			$command .= ' | gzip -c';
+			// Exit code of pipe is the one of gzip, so exit code of dump is passed via output
+			$command = sprintf('{ { %s; echo $? >&3; } | gzip -c > %s; } 3>&1', $command, escapeshellarg($backupDestination));
+		} else {
+			$command .= ' > ' . escapeshellarg($backupDestination);
 		}
-
-		$command .= ' > ' . $backupDestination;
 
 		// Execute
 		$output->writeln('<info>Backing up database "' . $database . '"...</info>');
 		exec($command, $retParams, $retVal);
+
+		if ($gzip && $retVal === 0) {
+			// Exit code is missing when the shell was killed
+			$dumpStatus = end($retParams);
+			$retVal = $dumpStatus === false ? 1 : (int) $dumpStatus;
+		}
 
 		if ($retVal === 0) {
 			if (file_exists($backupDestination)) {
@@ -158,6 +163,8 @@ class BackupCommand extends Command
 			}
 
 			$output->writeln('<error>Error: backup was not created</error>');
+		} else {
+			$output->writeln('<error>Error: database dump failed</error>');
 		}
 
 		return 1;

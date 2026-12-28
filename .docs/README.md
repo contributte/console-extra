@@ -185,6 +185,8 @@ Load database from backup
 
   - `--bin-path` (`-b`) - path to mysql/psql binary
 
+***NOTE:** PostgreSQL credentials are passed as a connection URI, special characters (e.g. `@`, `/` or `%`) in them have to be percent-encoded.*
+
 ### AdvancedCacheConsole
 
 #### Generator
