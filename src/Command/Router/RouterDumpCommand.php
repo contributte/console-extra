@@ -7,6 +7,7 @@ use Nette\Application\Routers\Route;
 use Nette\Application\Routers\RouteList;
 use Nette\Routing\Router;
 use stdClass;
+use Stringable;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
@@ -103,31 +104,31 @@ final class RouterDumpCommand extends Command
 	}
 
 	/**
-	 * @param string[] $defaults
+	 * @param array<string, mixed> $defaults
 	 */
 	protected function analyseDefaults(array $defaults): string
 	{
 		$primary = [];
 
 		if (isset($defaults['presenter'])) {
-			$primary[] = $defaults['presenter'];
+			$primary[] = $this->formatDefault($defaults['presenter']);
 			unset($defaults['presenter']);
 		}
 
 		if (isset($defaults['action'])) {
-			$primary[] = $defaults['action'];
+			$primary[] = $this->formatDefault($defaults['action']);
 			unset($defaults['action']);
 		}
 
 		if (isset($defaults['id'])) {
-			$primary[] = $defaults['id'];
+			$primary[] = $this->formatDefault($defaults['id']);
 			unset($defaults['id']);
 		}
 
 		$secondary = [];
 
 		foreach ($defaults as $key => $value) {
-			$secondary[] = sprintf('%s=>%s', $key, $value);
+			$secondary[] = sprintf('%s=>%s', $key, $this->formatDefault($value));
 		}
 
 		if ($secondary !== []) {
@@ -135,6 +136,11 @@ final class RouterDumpCommand extends Command
 		}
 
 		return implode(':', $primary);
+	}
+
+	protected function formatDefault(mixed $value): string
+	{
+		return is_scalar($value) || $value === null || $value instanceof Stringable ? (string) $value : get_debug_type($value);
 	}
 
 }

@@ -10,7 +10,7 @@ class Utils
 	public static function stringify(mixed $input): string
 	{
 		if (is_array($input)) {
-			return implode('|', $input);
+			return implode('|', array_map(self::stringify(...), $input));
 		}
 
 		if (is_scalar($input)) {
