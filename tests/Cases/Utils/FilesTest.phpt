@@ -99,3 +99,33 @@ Toolkit::test(function (): void {
 	Assert::true(is_link($link));
 	unlink($link);
 });
+
+Toolkit::test(function (): void {
+	$dir = Environment::getTestDir() . '/purge-ignored-links';
+	$link = Environment::getTestDir() . '/purge-ignored-links-alias';
+	@mkdir($dir . '/sub', 0777, true);
+	file_put_contents($dir . '/current.log', 'current');
+	symlink('current.log', $dir . '/latest.log');
+	symlink('missing.log', $dir . '/broken.log');
+	symlink('current.log', $dir . '/removed.log');
+	symlink($dir, $link);
+
+	Files::purge($dir, [$dir . '/sub/../latest.log', $link . '/broken.log']);
+
+	// Paths of ignored links are normalized too
+	Assert::equal(['.', '..', 'broken.log', 'current.log', 'latest.log'], scandir($dir));
+	unlink($link);
+});
+
+Toolkit::test(function (): void {
+	$dir = Environment::getTestDir() . '/purge-ignored-target';
+	@mkdir($dir, 0777, true);
+	file_put_contents($dir . '/current.log', 'current');
+	symlink('current.log', $dir . '/latest.log');
+
+	Files::purge($dir, [$dir . '/current.log']);
+
+	// Link to ignored file is removed, the file is kept
+	Assert::equal(['.', '..', 'current.log'], scandir($dir));
+	Assert::same('current', file_get_contents($dir . '/current.log'));
+});
