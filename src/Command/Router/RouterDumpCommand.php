@@ -7,6 +7,7 @@ use Nette\Application\Routers\Route;
 use Nette\Application\Routers\RouteList;
 use Nette\Routing\Router;
 use stdClass;
+use Stringable;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
@@ -139,7 +140,7 @@ final class RouterDumpCommand extends Command
 
 	protected function formatDefault(mixed $value): string
 	{
-		return is_scalar($value) || $value === null ? (string) $value : get_debug_type($value);
+		return is_scalar($value) || $value === null || $value instanceof Stringable ? (string) $value : get_debug_type($value);
 	}
 
 }

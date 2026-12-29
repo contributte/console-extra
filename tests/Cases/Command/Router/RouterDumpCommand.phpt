@@ -7,6 +7,7 @@ use Contributte\Tester\Toolkit;
 use DateTimeImmutable;
 use Nette\Application\Routers\Route;
 use Nette\Application\Routers\RouteList;
+use Nette\Http\UrlImmutable;
 use Symfony\Component\Console\Tester\CommandTester;
 use Tester\Assert;
 
@@ -39,4 +40,15 @@ Toolkit::test(function (): void {
 
 		Assert::contains(sprintf('| Home [value=>%s]', $expected), $commandTester->getDisplay());
 	}
+});
+
+// Defaults which can be converted to string are dumped as their values
+Toolkit::test(function (): void {
+	$router = new RouteList();
+	$router->addRoute('/', ['presenter' => 'Home', 'backlink' => [Route::Value => new UrlImmutable('https://example.org/cs')]]);
+
+	$commandTester = new CommandTester(new RouterDumpCommand($router));
+	$commandTester->execute([]);
+
+	Assert::contains('| Home [backlink=>https://example.org/cs]', $commandTester->getDisplay());
 });
